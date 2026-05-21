@@ -1,0 +1,59 @@
+:host {
+  display: block;
+}
+
+/* PrimeNG table — quieter styling that fits the dark workspace */
+:host ::ng-deep .p-datatable .p-datatable-thead > tr > th {
+  background: rgb(15 23 42 / 0.6); /* slate-900/60 */
+  border-color: rgb(30 41 59); /* slate-800 */
+  color: rgb(148 163 184); /* slate-400 */
+  padding: 0.55rem 0.75rem;
+}
+
+:host ::ng-deep .p-datatable .p-datatable-tbody > tr > td {
+  border-color: rgb(30 41 59);
+  padding: 0.45rem 0.75rem;
+  color: rgb(226 232 240); /* slate-200 */
+}
+
+:host ::ng-deep .p-datatable .p-datatable-tbody > tr {
+  background: transparent;
+}
+
+:host ::ng-deep .p-datatable .p-datatable-tbody > tr:hover {
+  background: rgb(30 41 59 / 0.4);
+}
+
+/* Tooltip — dark to match */
+:host ::ng-deep .p-tooltip .p-tooltip-text {
+  background: rgb(15 23 42);
+  border: 1px solid rgb(51 65 85);
+  font-size: 11px;
+  padding: 0.4rem 0.55rem;
+  max-width: 320px;
+}
+
+/* Tag — slimmer for the strategy tab */
+:host ::ng-deep .p-tag {
+  font-size: 10px;
+  padding: 0.15rem 0.45rem;
+  font-weight: 500;
+}
+
+/* Dialog — slightly tighter padding */
+:host ::ng-deep .p-dialog .p-dialog-header,
+:host ::ng-deep .p-dialog .p-dialog-content,
+:host ::ng-deep .p-dialog .p-dialog-footer {
+  background: rgb(15 23 42); /* slate-900 */
+  border-color: rgb(30 41 59);
+  color: rgb(226 232 240);
+}
+
+/* Native textarea inside the composer should not show a scroll bar until needed */
+:host ::ng-deep textarea::-webkit-scrollbar {
+  width: 6px;
+}
+:host ::ng-deep textarea::-webkit-scrollbar-thumb {
+  background: rgb(51 65 85);
+  border-radius: 3px;
+}

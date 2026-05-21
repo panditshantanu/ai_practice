@@ -1,0 +1,157 @@
+{
+  "schema_version": "2.0",
+  "name": "Client A Custom Weights Index",
+  "description": "Client provides a list of securities with target weights. Engine uses the weights as supplied, optionally enforces a restricted list, and derives fractional share quantities for the target notional.",
+  "summary": "Use the client's uploaded weights file as the index. Normalize weights to sum to 1, fail if any security overlaps the optional restricted list, and produce share quantities for a $100,000,000 USD notional.",
+  "asset_class": "equity",
+  "notional_value": { "amount": 100000000, "currency": "USD" },
+  "price_as_of": "latest",
+
+  "input_contracts": [
+    {
+      "id": "client_weights",
+      "label": "Client weights file",
+      "description": "The client's list of securities with their target weights. Files are read with header=None and given synthetic column names (col_1, col_2, ...). The agent decides at authoring time how many leading rows to drop via skip_rows. This contract assumes the uploaded file has 3 columns in this order: ticker, allocation %, notes — with a header row that gets skipped.",
+      "required": true,
+      "format_hints": ["csv", "xlsx"],
+      "skip_rows": 1,
+      "columns": [
+        {
+          "source_name": "col_1",
+          "semantic": "security_identifier",
+          "identifier_type": "ticker",
+          "data_type": "string",
+          "required": true
+        },
+        {
+          "source_name": "col_2",
+          "semantic": "raw_weight",
+          "data_type": "number",
+          "required": true,
+          "transform": {
+            "op": "divide_by",
+            "value": 100,
+            "reason": "Client provides percentages (e.g. 5 for 5%); engine uses decimals (0.05)."
+          }
+        },
+        {
+          "source_name": "col_3",
+          "semantic": "ignore",
+          "data_type": "string",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "restricted_list",
+      "label": "Restricted list (optional)",
+      "description": "Securities the client (or firm) prohibits from inclusion. Strategy still runs if not uploaded. Assumes a 2-column file (ISIN, reason) with a header row.",
+      "required": false,
+      "format_hints": ["csv", "xlsx"],
+      "skip_rows": 1,
+      "columns": [
+        {
+          "source_name": "col_1",
+          "semantic": "security_identifier",
+          "identifier_type": "isin",
+          "data_type": "string",
+          "required": true
+        },
+        {
+          "source_name": "col_2",
+          "semantic": "exclusion_reason",
+          "data_type": "string",
+          "required": false
+        }
+      ]
+    }
+  ],
+
+  "nodes": {
+    "restricted": [
+      {
+        "op": "source.input",
+        "args": { "input_id": "restricted_list" },
+        "if_input_present": "restricted_list"
+      },
+      {
+        "op": "resolve_master",
+        "args": { "on": "isin" },
+        "if_input_present": "restricted_list",
+        "label": "Attach master fields so restricted rows carry the canonical identifier"
+      }
+    ],
+
+    "index": [
+      {
+        "op": "source.input",
+        "args": { "input_id": "client_weights" },
+        "label": "Load client-provided weights"
+      },
+      {
+        "op": "resolve_master",
+        "args": { "on": "ticker" },
+        "label": "Attach security master fields"
+      },
+      {
+        "op": "compute",
+        "args": {
+          "column": "weight",
+          "expression": "raw_weight / sum(raw_weight)"
+        },
+        "label": "Normalize provided weights to sum to 1"
+      },
+      {
+        "op": "difference",
+        "args": {
+          "subtract": [{ "ref": "restricted" }],
+          "on": "identifier",
+          "if_input_present": "restricted_list",
+          "on_violation": "fail"
+        },
+        "label": "Drop / fail on restricted-list overlap (if list provided)"
+      },
+      {
+        "op": "compute",
+        "args": {
+          "column": "weight",
+          "expression": "weight / sum(weight)"
+        },
+        "label": "Renormalize after any exclusions"
+      },
+      {
+        "op": "compute",
+        "args": {
+          "column": "quantity",
+          "expression": "(weight * $notional.amount) / price_in($notional.currency)"
+        },
+        "label": "Derive fractional share quantities for the notional"
+      }
+    ]
+  },
+
+  "output": "index",
+
+  "validations": {
+    "weight_sum_tolerance": 0.0001,
+    "require_security_master_resolution": true,
+    "require_price_available": true,
+    "fail_on_restricted_list_overlap": true
+  },
+
+  "output_spec": {
+    "columns": [
+      "identifier",
+      "ticker",
+      "name",
+      "weight",
+      "price",
+      "currency",
+      "quantity",
+      "sector",
+      "country"
+    ],
+    "formats": ["csv", "xlsx"],
+    "metadata_sheet": true
+  }
+}

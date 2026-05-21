@@ -1,0 +1,117 @@
+{
+  "schema_version": "2.0",
+  "name": "new_custom_weight",
+  "description": "",
+  "summary": "Index based on client-provided SEDOL weights.",
+  "asset_class": "equity",
+  "notional_value": {
+    "amount": 20000000.0,
+    "currency": "USD"
+  },
+  "price_as_of": "latest",
+  "input_contracts": [
+    {
+      "id": "client_weights",
+      "label": "Client Weights File",
+      "description": null,
+      "required": true,
+      "format_hints": [
+        "csv",
+        "xlsx"
+      ],
+      "columns": [
+        {
+          "source_name": "SEDOL",
+          "semantic": "security_identifier",
+          "identifier_type": "sedol",
+          "data_type": "string",
+          "required": true,
+          "transform": null
+        },
+        {
+          "source_name": "% Allocation",
+          "semantic": "raw_weight",
+          "identifier_type": null,
+          "data_type": "number",
+          "required": true,
+          "transform": {
+            "op": "divide_by",
+            "value": 100.0,
+            "reason": "Weights are provided as percentages (e.g. 5 = 5%)"
+          }
+        }
+      ]
+    }
+  ],
+  "nodes": {
+    "weights_node": [
+      {
+        "op": "source.input",
+        "args": {
+          "input_id": "client_weights"
+        },
+        "label": null,
+        "if_input_present": null
+      },
+      {
+        "op": "compute",
+        "args": {
+          "column": "weight",
+          "expression": "raw_weight / sum(raw_weight)"
+        },
+        "label": null,
+        "if_input_present": null
+      },
+      {
+        "op": "resolve_master",
+        "args": {
+          "on": "sedol"
+        },
+        "label": null,
+        "if_input_present": null
+      },
+      {
+        "op": "compute",
+        "args": {
+          "column": "quantity",
+          "expression": "(weight * $notional.amount) / price_in($notional.currency)"
+        },
+        "label": null,
+        "if_input_present": null
+      },
+      {
+        "op": "resolve_master",
+        "args": {
+          "on": "sedol"
+        },
+        "label": null,
+        "if_input_present": null
+      }
+    ]
+  },
+  "output": "weights_node",
+  "validations": {
+    "weight_sum_tolerance": 0.0001,
+    "require_security_master_resolution": true,
+    "require_price_available": true,
+    "fail_on_restricted_list_overlap": true
+  },
+  "output_spec": {
+    "columns": [
+      "identifier",
+      "ticker",
+      "name",
+      "weight",
+      "price",
+      "currency",
+      "quantity",
+      "sector",
+      "country"
+    ],
+    "formats": [
+      "csv",
+      "xlsx"
+    ],
+    "metadata_sheet": true
+  }
+}
